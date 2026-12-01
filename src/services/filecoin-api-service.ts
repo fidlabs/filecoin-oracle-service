@@ -198,6 +198,7 @@ export async function fetchChainHead(): Promise<FilecoinAPIChainHead> {
       params: [],
     }),
   });
+
   if (!response.ok) {
     throw new Error(
       `Failed to fetch chain head: ${response.status} ${response.statusText}`,
@@ -211,6 +212,7 @@ export async function fetchChainHead(): Promise<FilecoinAPIChainHead> {
   }
 
   const head: FilecoinAPIChainHead | undefined = data?.result;
+
   if (
     !head ||
     !Number.isSafeInteger(head.Height) ||
