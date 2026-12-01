@@ -610,4 +610,59 @@ export const SLI_ORACLE_CONTRACT_ABI = [
       },
     ],
   },
+  {
+    type: "function",
+    name: "getDealHealth",
+    inputs: [{ name: "dealId", type: "uint256", internalType: "uint256" }],
+    outputs: [
+      {
+        name: "health",
+        type: "tuple",
+        internalType: "struct SharedTypes.DealHealth",
+        components: [
+          { name: "lastUpdate", type: "uint256", internalType: "uint256" },
+          { name: "sectorsHealthBps", type: "uint16", internalType: "uint16" },
+        ],
+      },
+    ],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "setDealHealth",
+    inputs: [
+      { name: "dealId", type: "uint256", internalType: "uint256" },
+      { name: "sectorsHealthBps", type: "uint16", internalType: "uint16" },
+    ],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
+  {
+    type: "event",
+    name: "DealHealthUpdated",
+    inputs: [
+      {
+        name: "dealId",
+        type: "uint256",
+        indexed: true,
+        internalType: "uint256",
+      },
+      {
+        name: "health",
+        type: "tuple",
+        indexed: false,
+        internalType: "struct SharedTypes.DealHealth",
+        components: [
+          { name: "lastUpdate", type: "uint256", internalType: "uint256" },
+          { name: "sectorsHealthBps", type: "uint16", internalType: "uint16" },
+        ],
+      },
+    ],
+    anonymous: false,
+  },
+  {
+    type: "error",
+    name: "InvalidSectorsHealthBps",
+    inputs: [{ name: "value", type: "uint16", internalType: "uint16" }],
+  },
 ] as const satisfies Abi;

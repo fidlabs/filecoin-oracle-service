@@ -56,7 +56,7 @@ export const EnvKeys = {
 type EnvKey = (typeof EnvKeys)[keyof typeof EnvKeys];
 
 const sectorHealthMaxAttempts = Number(
-  process.env.SECTOR_HEALTH_MAX_ATTEMPTS || "3",
+  process.env.SECTOR_HEALTH_MAX_ATTEMPTS || "5",
 );
 if (
   !Number.isInteger(sectorHealthMaxAttempts) ||

@@ -2,14 +2,9 @@ import { SectorStatus } from "../../prisma/generated/client";
 import { batchValidateSectorStatus } from "../blockchain/sector-status-inspector-contract";
 import { ChainSectorStatus, FilecoinAPIChainHead } from "../utils/types";
 import {
-  fetchChainHead,
   fetchSectorInfo,
   fetchStateSectorPartition,
 } from "./filecoin-api-service";
-
-export async function getSectorHealthSnapshot(): Promise<FilecoinAPIChainHead> {
-  return fetchChainHead();
-}
 
 export async function readSectorHealth(
   onChainDealId: bigint,
@@ -17,10 +12,6 @@ export async function readSectorHealth(
   sector: bigint,
   snapshot: FilecoinAPIChainHead,
 ): Promise<SectorStatus> {
-  if (sector < 0n || sector > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new Error(`Sector number cannot be represented safely: ${sector}`);
-  }
-
   const spId = `f0${provider}`;
   const info = await fetchSectorInfo(spId, Number(sector), snapshot.Cids);
 
@@ -33,6 +24,7 @@ export async function readSectorHealth(
       Number(sector),
       snapshot.Cids,
     );
+
     deadline = location.Deadline;
     partition = location.Partition;
   }
