@@ -3,6 +3,7 @@ import {
   SectorHealthCheckState,
   SectorStatus,
 } from "../../../prisma/generated/client";
+import { setDealHealthOnOracleContract } from "../../blockchain/sli-oracle-contract";
 import { SERVICE_CONFIG } from "../../config/env";
 import {
   createSectorHealthCheck,
@@ -12,6 +13,7 @@ import {
   storeSectorHealthObservation,
   updateSectorHealthCheck,
 } from "../../services/db/sector-health.db";
+import { storeOnChainTransactionToDb } from "../../services/db/transaction-log.db";
 import { fetchChainHead } from "../../services/filecoin-api-service";
 import {
   computeSectorsHealthBps,
@@ -196,12 +198,12 @@ async function reportDealHealth(
   );
 
   // temp disable to check stats on production
-  // const transactionResult = await setDealHealthOnOracleContract(
-  //   onChainDealId,
-  //   sectorsHealthBps,
-  // );
+  const transactionResult = await setDealHealthOnOracleContract(
+    onChainDealId,
+    10_000,
+  );
 
-  // await storeOnChainTransactionToDb(onChainDealId, transactionResult);
+  await storeOnChainTransactionToDb(onChainDealId, transactionResult);
 }
 
 export async function sectorHealthJob() {
