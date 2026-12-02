@@ -18,6 +18,18 @@ enum SectorStatus {
   Faulty
 }
 
+enum SectorHealthCheckState {
+  Running
+  Completed
+  Failed
+}
+
+enum SectorHealthCheckResult {
+  Healthy
+  Unhealthy
+  Unknown
+}
+
 enum DealState {
   None
   Proposed
@@ -195,9 +207,10 @@ model sector_adapter {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  deal    porep_market_deal       @relation(fields: [porepMarketDealId], references: [id])
-  receipt sector_adapter_receipt?
-  sectors sector_adapter_sector[]
+  deal         porep_market_deal             @relation(fields: [porepMarketDealId], references: [id])
+  receipt      sector_adapter_receipt?
+  sectors      sector_adapter_sector[]
+  healthChecks sector_adapter_health_check[]
 }
 
 model sector_adapter_sector {
@@ -210,8 +223,44 @@ model sector_adapter_sector {
   createdAt       DateTime       @default(now())
   sectorAdapter   sector_adapter @relation(fields: [sectorAdapterId], references: [id])
 
+  healthHistory sector_adapter_sector_health_history[]
+
   @@unique([sectorAdapterId, sectorIndex])
   @@index([sectorAdapterId])
+}
+
+model sector_adapter_health_check {
+  id                String                   @id @default(uuid()) @db.Uuid
+  sectorAdapterId   String                   @db.Uuid
+  state             SectorHealthCheckState   @default(Running)
+  result            SectorHealthCheckResult?
+  startedAt         DateTime                 @default(now())
+  finishedAt        DateTime?
+  observationEpoch  BigInt?
+  totalSectors      Int
+  processedSectors  Int                      @default(0)
+  activeSectors     Int                      @default(0)
+  unreadableSectors Int                      @default(0)
+  error             String?
+
+  sectorAdapter sector_adapter                         @relation(fields: [sectorAdapterId], references: [id])
+  observations  sector_adapter_sector_health_history[]
+
+  @@index([sectorAdapterId, startedAt])
+}
+
+model sector_adapter_sector_health_history {
+  id             String        @id @default(uuid()) @db.Uuid
+  sectorId       String        @db.Uuid
+  checkId        String        @db.Uuid
+  observedStatus SectorStatus?
+  checkedAt      DateTime      @default(now())
+  error          String?
+
+  sector sector_adapter_sector       @relation(fields: [sectorId], references: [id])
+  check  sector_adapter_health_check @relation(fields: [checkId], references: [id])
+
+  @@unique([checkId, sectorId])
 }
 
 model porep_market_deal {

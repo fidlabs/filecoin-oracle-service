@@ -7,6 +7,9 @@ import {
   getDealScoreByOnChainDealIdFromDb,
   getPaginatedDealsByStateFromDb,
 } from "../../../services/db/db-service";
+import { getLatestSectorHealthCheckFromDb } from "../../../services/db/sector-health.db";
+import { AppError } from "../../utils/response-formatter-plugin/types";
+import { SectorStatus } from "../../../../prisma/generated/client";
 import { DealState } from "../../../utils/types";
 import { FastifyTypedInstance } from "../../server";
 import { normalizePagination } from "../../utils/pagination";
@@ -171,6 +174,59 @@ export function dealRoutes(
       );
 
       return reply.success(dealScore);
+    },
+  );
+
+  fastify.get(
+    "/:onChainDealId/sector-health",
+    {
+      preParsing: async (request) => {
+        const { onChainDealId } = request.params as {
+          onChainDealId: string;
+        };
+
+        if (!/^\d+$/.test(onChainDealId)) {
+          throw new Error("Invalid onChainDealId format");
+        }
+      },
+      schema: {
+        description:
+          "Get the latest sector health check of a deal with the status it observed for each sector",
+        params: GetDealByIdRequestSchema,
+      },
+    },
+    async (request, reply) => {
+      const { onChainDealId } = request.params;
+
+      const check = await getLatestSectorHealthCheckFromDb(
+        BigInt(onChainDealId),
+      );
+
+      if (!check) {
+        throw new AppError(
+          `No sector health check found for deal ${onChainDealId}`,
+          "NOT_FOUND",
+          404,
+        );
+      }
+
+      const { observations, ...rest } = check;
+
+      const statusCounts = { faulty: 0, dead: 0 };
+      for (const { observedStatus } of observations) {
+        if (observedStatus === SectorStatus.Faulty) statusCounts.faulty++;
+        else if (observedStatus === SectorStatus.Dead) statusCounts.dead++;
+      }
+
+      return reply.success({
+        ...rest,
+        statusCounts,
+        sectors: observations.map((observation) => ({
+          sectorNumber: observation.sector.sectorNumber,
+          status: observation.observedStatus,
+          error: observation.error,
+        })),
+      });
     },
   );
 
