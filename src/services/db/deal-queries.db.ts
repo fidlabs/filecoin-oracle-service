@@ -145,3 +145,20 @@ export async function getDealsFromDb(dealIds: bigint[]) {
 
   return deals;
 }
+
+export async function getActiveDealsWithRailFromDb() {
+  return prismaClient.porep_market_deal.findMany({
+    where: {
+      state: DealState.Active,
+      isRailTerminated: false,
+      railId: { gt: 0 },
+    },
+    select: {
+      onChainDealId: true,
+      railId: true,
+      serviceEndEpoch: true,
+      minTimeBetweenSettlementsInEpochs: true,
+    },
+    orderBy: { onChainDealId: "asc" },
+  });
+}

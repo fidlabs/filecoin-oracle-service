@@ -7,9 +7,14 @@ import {
   getDealScoreByOnChainDealIdFromDb,
   getPaginatedDealsByStateFromDb,
 } from "../../../services/db/db-service";
+import {
+  getDealPayerFunding,
+  getPayersFundingSummary,
+} from "../../../services/payer-funding-service";
 import { DealState } from "../../../utils/types";
 import { FastifyTypedInstance } from "../../server";
 import { normalizePagination } from "../../utils/pagination";
+import { AppError } from "../../utils/response-formatter-plugin/types";
 import {
   GetDealByIdRequestSchema,
   GetFilteredDealsQuerySchema,
@@ -171,6 +176,54 @@ export function dealRoutes(
       );
 
       return reply.success(dealScore);
+    },
+  );
+
+  fastify.get(
+    "/:onChainDealId/payer-funding",
+    {
+      preParsing: async (request) => {
+        const { onChainDealId } = request.params as {
+          onChainDealId: string;
+        };
+
+        if (!/^\d+$/.test(onChainDealId)) {
+          throw new Error("Invalid onChainDealId format");
+        }
+      },
+      schema: {
+        description:
+          "Get the funding state of the deal's rail payer in FilecoinPay: until when the payer is funded and how many tokens are missing for the next settlement",
+        params: GetDealByIdRequestSchema,
+      },
+    },
+    async (request, reply) => {
+      const { onChainDealId } = request.params;
+
+      const deal = await getDealByOnChainIdFromDb(BigInt(onChainDealId));
+
+      if (!deal || deal.railId === 0n) {
+        throw new AppError(
+          "Deal not found or has no payment rail",
+          "RAIL_NOT_FOUND",
+          404,
+        );
+      }
+
+      return reply.success(await getDealPayerFunding(deal));
+    },
+  );
+
+  fastify.get(
+    "/payer-funding-summary",
+    {
+      schema: {
+        description:
+          "Funding summary of all payers of active deals in FilecoinPay, grouped by payer and token: tokens missing to cover the lockup up to now, to pass the next settlement of every rail and to pay all deals until they end",
+      },
+    },
+    async (_, reply) => {
+      return reply.success(await getPayersFundingSummary());
     },
   );
 

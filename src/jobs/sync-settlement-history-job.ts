@@ -5,13 +5,16 @@ import {
 } from "../services/db/db-service";
 import { getFilecoinPayRailFromHyperion } from "../services/hyperion-fetch-service";
 import { baseLogger } from "../utils/logger";
+import {
+  epochToApproximateDate,
+  FILECOIN_EPOCH_DURATION_SECONDS,
+} from "../utils/utils";
 
 const settlementHistorySyncLogger = baseLogger.child(
   { avengers: "assemble" },
   { msgPrefix: "[Settlement History Sync Job] " },
 );
 
-const FILECOIN_EPOCH_DURATION_SECONDS = 30n;
 const THIRTY_DAYS_IN_SECONDS = 30n * 24n * 60n * 60n;
 const THIRTY_DAYS_IN_EPOCHS =
   THIRTY_DAYS_IN_SECONDS / FILECOIN_EPOCH_DURATION_SECONDS;
@@ -19,17 +22,6 @@ const THIRTY_DAYS_IN_EPOCHS =
 function isAtLeastThirtyDaysAgo(date: Date | null | undefined) {
   if (!date) return false;
   return date.getTime() <= Date.now() - Number(THIRTY_DAYS_IN_SECONDS) * 1000;
-}
-
-/**
- * Approximates the wall-clock time of a past epoch relative to the current
- * epoch, so no chain-specific genesis timestamp is needed.
- */
-function epochToApproximateDate(epoch: bigint, currentEpoch: bigint) {
-  const epochsAgo = currentEpoch - epoch;
-  const secondsAgo = epochsAgo * FILECOIN_EPOCH_DURATION_SECONDS;
-
-  return new Date(Date.now() - Number(secondsAgo) * 1000);
 }
 
 export async function syncSettlementHistoryFromHyperion() {
