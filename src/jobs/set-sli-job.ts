@@ -53,12 +53,19 @@ export async function setSliOracleJob() {
     sliChildLogger.info(`Prepared SLI attestations for deals`);
 
     for (const sliAttestation of buildedSliData) {
-      const transactionResult = await setSliOnOracleContract(sliAttestation);
+      try {
+        const transactionResult = await setSliOnOracleContract(sliAttestation);
 
-      await storeOnChainTransactionToDb(
-        sliAttestation.onChainDealId,
-        transactionResult,
-      );
+        await storeOnChainTransactionToDb(
+          sliAttestation.onChainDealId,
+          transactionResult,
+        );
+      } catch (error) {
+        sliChildLogger.error(
+          { err: error },
+          `Failed to set SLI for deal with ID ${sliAttestation.onChainDealId}`,
+        );
+      }
     }
 
     sliChildLogger.info(
