@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main, v2]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    uses: ./.github/workflows/code-check.yml
+
+  check-build:
+    needs: quality
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name != github.repository &&
+      github.event.pull_request.user.type != 'Bot')
+    uses: ./.github/workflows/check-build.yml
+
+  build-and-publish:
+    needs: quality
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot')
+    uses: ./.github/workflows/build-docker-image.yml
+    with:
+      ecr_repository: ${{ (github.ref_name == 'v2' || github.base_ref == 'v2') && 'filecoin-oracle-service-v2' || 'filecoin-oracle-service' }}
+    secrets: inherit
