@@ -17,7 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.ref.outputs.version }}
-      commit_sha: ${{ steps.ref.outputs.commit_sha }}
       release_branch: ${{ steps.ref.outputs.release_branch }}
       ecr_repository: ${{ steps.ref.outputs.ecr_repository }}
     steps:
@@ -53,7 +52,6 @@ jobs:
           fi
           {
             echo "version=${TAG#v}"
-            echo "commit_sha=$commit_sha"
             echo "release_branch=$release_branch"
             echo "ecr_repository=$ecr_repository"
           } >> "$GITHUB_OUTPUT"
@@ -61,15 +59,12 @@ jobs:
   quality:
     needs: prepare
     uses: ./.github/workflows/code-check.yml
-    with:
-      commit_sha: ${{ needs.prepare.outputs.commit_sha }}
 
   build-and-publish:
     needs: [prepare, quality]
     uses: ./.github/workflows/build-docker-image.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
-      commit_sha: ${{ needs.prepare.outputs.commit_sha }}
       ecr_repository: ${{ needs.prepare.outputs.ecr_repository }}
     secrets: inherit
 
