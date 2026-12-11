@@ -1,126 +1,84 @@
-name: Publish new build
-run-name: "Publish new images for ${{ github.ref_name }} triggered by ${{ github.actor }}; version: ${{ inputs.version || 'N/A'}}"
+name: Publish release build
+run-name: "Publish image for ${{ github.event.release.tag_name }}"
 
 on:
-  pull_request:
-    types: [opened, synchronize]
-  push:
-    branches:
-      - main
-      - v2
-  workflow_dispatch:
-    inputs:
-      version:
-        description: "Enter the version number"
-        required: true
+  release:
+    types: [published]
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: publish-release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
 
 jobs:
-  code-check:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ref.outputs.version }}
+      release_branch: ${{ steps.ref.outputs.release_branch }}
+      ecr_repository: ${{ steps.ref.outputs.ecr_repository }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release tag
+        id: ref
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [[ ! "$TAG" =~ ^v?([0-9]+)\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Expected a semantic version release tag, got: $TAG"
+            exit 1
+          fi
+          major="${BASH_REMATCH[1]}"
+          if [[ "$major" == "1" ]]; then
+            release_branch="main"
+            ecr_repository="filecoin-oracle-service"
+          elif (( major >= 2 )); then
+            release_branch="v2"
+            ecr_repository="filecoin-oracle-service-v2"
+          else
+            echo "::error::Unsupported major version: $major"
+            exit 1
+          fi
+          commit_sha=$(git rev-parse --verify "refs/tags/${TAG}^{commit}")
+          if ! git merge-base --is-ancestor "$commit_sha" "origin/$release_branch"; then
+            echo "::error::Tag $TAG is not on the $release_branch branch"
+            exit 1
+          fi
+          {
+            echo "version=${TAG#v}"
+            echo "release_branch=$release_branch"
+            echo "ecr_repository=$ecr_repository"
+          } >> "$GITHUB_OUTPUT"
+
+  quality:
+    needs: prepare
     uses: ./.github/workflows/code-check.yml
 
-  bump-version:
-    runs-on: ubuntu-latest
-    if: ${{ (github.ref_name == 'main' || github.ref_name == 'v2') && inputs.version != '' }}
-    needs:
-      - code-check
-    outputs:
-      commit_sha: ${{ steps.commit-version.outputs.commit_sha }}
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ github.ref_name }}
-
-      - name: Install semver
-        run: npm install semver
-
-      - name: Get current version
-        run: echo "current_version=$(jq -r '.version' package.json)" >> $GITHUB_ENV
-
-      - name: Validate and set new version
-        run: |
-          new_version="${{ inputs.version }}"
-          current_version="${{ env.current_version }}"
-          release_branch="${{ github.ref_name }}"
-
-          case "$release_branch" in
-            main) allowed_versions="1.x" ;;
-            v2) allowed_versions=">=2.0.0" ;;
-            *)
-              echo "Error: Releases are supported only from main and v2 branches"
-              exit 1
-              ;;
-          esac
-
-          if ! npx semver "$new_version" > /dev/null; then
-            echo "Error: Invalid semantic version: $new_version"
-            exit 1
-          fi
-
-          if ! npx semver "$new_version" -r "$allowed_versions" > /dev/null; then
-            echo "Error: Branch $release_branch accepts only versions matching $allowed_versions"
-            exit 1
-          fi
-
-          if npx semver "$new_version" -r "<=$current_version" > /dev/null; then
-            echo "Error: New version ($new_version) must be greater than current version ($current_version)"
-            exit 1
-          fi
-
-      - name: Bump version
-        run: npm version "${{ inputs.version }}" --no-git-tag-version
-
-      - name: Git config
-        run: |
-          git config user.name "${GITHUB_ACTOR}"
-          git config user.email "${GITHUB_ACTOR}@users.noreply.github.com"
-
-      - name: Commit version change
-        id: commit-version
-        run: |
-          git commit -am "Update version to ${{ inputs.version }}"
-          git push origin "HEAD:${{ github.ref_name }}"
-          echo "commit_sha=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
-
   build-and-publish:
-    needs:
-      - code-check
-      - bump-version
-    if: |
-      always() &&
-      (inputs.version == '' || github.ref_name == 'main' || github.ref_name == 'v2') &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
+    needs: [prepare, quality]
     uses: ./.github/workflows/build-docker-image.yml
     with:
-      version: ${{ inputs.version }}
-      commit_sha: ${{ inputs.version != '' && needs.bump-version.outputs.commit_sha || '' }}
-      ecr_repository: ${{ (github.ref_name == 'v2' || github.base_ref == 'v2') && 'filecoin-oracle-service-v2' || 'filecoin-oracle-service' }}
+      version: ${{ needs.prepare.outputs.version }}
+      ecr_repository: ${{ needs.prepare.outputs.ecr_repository }}
     secrets: inherit
 
-  git-tag:
+  trigger-staging-deploy:
     runs-on: ubuntu-latest
-    needs:
-      - bump-version
-      - build-and-publish
-    if: |
-      always() &&
-      inputs.version != '' &&
-      (github.ref_name == 'main' || github.ref_name == 'v2') &&
-      needs.bump-version.result == 'success' &&
-      needs.build-and-publish.result == 'success'
+    needs: [prepare, build-and-publish]
+    if: needs.prepare.outputs.release_branch == 'v2'
     steps:
-      - name: Checkout code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Trigger staging deploy
+        uses: neti-filplus-infra/filplus-deploy-action@8214e7d3a00d64e547024da40e044c04c6dcd13c # main
         with:
-          ref: ${{ needs.bump-version.outputs.commit_sha }}
-
-      - name: Create and push tag
-        run: |
-          TAG_NAME="v${{ inputs.version }}"
-          git tag "$TAG_NAME"
-          git push origin "$TAG_NAME"
+          version: ${{ needs.prepare.outputs.version }}
+          environment: staging
+          ecr-repository: ${{ needs.prepare.outputs.ecr_repository }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_IMAGE_DEPLOYER }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_IMAGE_DEPLOYER }}
+          aws-region: us-east-1
