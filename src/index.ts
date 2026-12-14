@@ -6,7 +6,8 @@ import { trackClaimsTerminatedEarlyJob } from "./jobs/datacap/claims-terminated-
 import { dataCapPostingFinishedJob } from "./jobs/datacap/datacap-posting-finished-job";
 import { refreshDataCapEvidenceStatusJob } from "./jobs/datacap/datacap-refresh-evidence-status-job";
 import { finalizeDealJob } from "./jobs/finalize-deal-job";
-import { sectorHealthJob } from "./jobs/sector/sector-health-job";
+import { sectorHealthCheckJob } from "./jobs/sector/sector-health-check-job";
+import { sectorHealthReportJob } from "./jobs/sector/sector-health-report-job";
 import { sectorActivateEvidenceJob } from "./jobs/sector/sector-activate-evidence-job";
 import { sectorRefreshEvidenceStatusJob } from "./jobs/sector/sector-refresh-evidence-status-job";
 import { setSliOracleJob } from "./jobs/set-sli-job";
@@ -41,7 +42,8 @@ try {
     !SERVICE_CONFIG.TRIGGER_REFRESH_EVIDENCE_STATUS_INTERVAL_CRON ||
     !SERVICE_CONFIG.TRIGGER_DATACAP_POSTING_FINISHED_JOB_INTERVAL_CRON ||
     !SERVICE_CONFIG.TRIGGER_SECTOR_REFRESH_EVIDENCE_STATUS_JOB_INTERVAL_CRON ||
-    !SERVICE_CONFIG.TRIGGER_SECTOR_ACTIVATE_EVIDENCE_JOB_INTERVAL_CRON
+    !SERVICE_CONFIG.TRIGGER_SECTOR_ACTIVATE_EVIDENCE_JOB_INTERVAL_CRON ||
+    !SERVICE_CONFIG.TRIGGER_SECTOR_HEALTH_REPORT_JOB_INTERVAL_CRON
   ) {
     throw new Error(
       `Missing one or more required cron job intervals in environment variables. Please check the configuration.`,
@@ -107,9 +109,17 @@ try {
   const sectorHealthInterval =
     SERVICE_CONFIG.TRIGGER_SECTOR_HEALTH_JOB_INTERVAL_CRON;
   childLogger.info(
-    `Scheduling Sector Health cron job "${sectorHealthInterval}"`,
+    `Scheduling Sector Health Check cron job "${sectorHealthInterval}"`,
   );
-  cron.schedule(sectorHealthInterval, sectorHealthJob);
+  const sectorHealthReportInterval =
+    SERVICE_CONFIG.TRIGGER_SECTOR_HEALTH_REPORT_JOB_INTERVAL_CRON;
+  childLogger.info(
+    `Scheduling Sector Health Report cron job "${sectorHealthReportInterval}"`,
+  );
+
+  cron.schedule(sectorHealthInterval, sectorHealthCheckJob);
+
+  cron.schedule(sectorHealthReportInterval, sectorHealthReportJob);
 
   cron.schedule(refreshEvidenceStatusInterval, refreshDataCapEvidenceStatusJob);
   cron.schedule(syncDealsInterval, syncDealsJob);

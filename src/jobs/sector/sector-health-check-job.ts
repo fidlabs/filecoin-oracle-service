@@ -3,28 +3,21 @@ import {
   SectorHealthCheckState,
   SectorStatus,
 } from "../../../prisma/generated/client";
-import { setDealHealthOnOracleContract } from "../../blockchain/sli-oracle-contract";
 import { SERVICE_CONFIG } from "../../config/env";
 import {
   createSectorHealthCheck,
-  getCompleteHealthChecksInWindow,
   getSectorAdaptersToCheckHealthFromDb,
   SectorHealthAdapter,
   storeSectorHealthObservation,
   updateSectorHealthCheck,
 } from "../../services/db/sector-health.db";
-import { storeOnChainTransactionToDb } from "../../services/db/transaction-log.db";
 import { fetchChainHead } from "../../services/filecoin-api-service";
-import {
-  computeSectorsHealthBps,
-  getNextSettlementHealthWindow,
-} from "../../services/sector-health-calculation";
 import { readSectorHealth } from "../../services/sector-health-service";
 import { baseLogger } from "../../utils/logger";
 
 const logger = baseLogger.child(
   { avengers: "assemble" },
-  { msgPrefix: "[Sector Health Job] " },
+  { msgPrefix: "[Sector Health Check Job] " },
 );
 
 let running = false;
@@ -146,8 +139,6 @@ async function checkAdapterHealth(
       },
       `Deal ${adapter.onChainDealId}: health check completed`,
     );
-
-    return observationEpoch;
   } catch (error) {
     await updateSectorHealthCheck(check.id, {
       state: SectorHealthCheckState.Failed,
@@ -160,53 +151,7 @@ async function checkAdapterHealth(
   }
 }
 
-async function reportDealHealth(
-  adapter: SectorHealthAdapter,
-  observationEpoch: bigint,
-) {
-  const onChainDealId = adapter.deal.onChainDealId;
-
-  const window = getNextSettlementHealthWindow(adapter.deal, observationEpoch);
-
-  if (!window) {
-    logger.info(
-      { onChainDealId, observationEpoch },
-      `Deal ${onChainDealId}: settlement window has not started; skipping health report`,
-    );
-    return;
-  }
-
-  const samples = await getCompleteHealthChecksInWindow(
-    adapter.id,
-    window.fromEpoch,
-    window.toEpoch,
-  );
-
-  const sectorsHealthBps = computeSectorsHealthBps(samples);
-
-  if (sectorsHealthBps === null) {
-    logger.warn(
-      { onChainDealId, ...window },
-      `Deal ${onChainDealId}: no complete health check in the settlement window; skipping health report`,
-    );
-    return;
-  }
-
-  logger.info(
-    { onChainDealId, sectorsHealthBps, samples: samples.length, ...window },
-    `Deal ${onChainDealId}: reporting health ${sectorsHealthBps} bps to SLIOracle`,
-  );
-
-  // temp disable to check stats on production
-  const transactionResult = await setDealHealthOnOracleContract(
-    onChainDealId,
-    10_000,
-  );
-
-  await storeOnChainTransactionToDb(onChainDealId, transactionResult);
-}
-
-export async function sectorHealthJob() {
+export async function sectorHealthCheckJob() {
   if (running) {
     logger.info("Job already running, skipping overlapping invocation");
     return;
@@ -226,24 +171,12 @@ export async function sectorHealthJob() {
     );
 
     for (const adapter of adapters) {
-      let observationEpoch: bigint;
-
       try {
-        observationEpoch = await checkAdapterHealth(adapter, attempts);
+        await checkAdapterHealth(adapter, attempts);
       } catch (error) {
         logger.error(
           { error, onChainDealId: adapter.onChainDealId },
           `Deal ${adapter.onChainDealId}: health check failed`,
-        );
-        continue;
-      }
-
-      try {
-        await reportDealHealth(adapter, observationEpoch);
-      } catch (error) {
-        logger.error(
-          { error, onChainDealId: adapter.onChainDealId },
-          `Deal ${adapter.onChainDealId}: health report failed`,
         );
       }
     }
