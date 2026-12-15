@@ -170,3 +170,46 @@ export async function getLastSliForDealsFromSliOracleContract(
 
   return providerAttestations;
 }
+
+export async function setDealHealthOnOracleContract(
+  onChainDealId: bigint,
+  sectorsHealthBps: number,
+): Promise<OnChainTransactionResult> {
+  const functionName = "setDealHealth";
+  const oracleContractAddress =
+    SERVICE_CONFIG.SLI_ORACLE_CONTRACT_ADDRESS as Address;
+
+  const rpcClient = getRpcClient();
+  const walletClient = getWalletClient(WalletAccountRole.ORACLE_ROLE);
+
+  childLogger.info(
+    `${functionName}: Simulating request for deal ${onChainDealId} (${sectorsHealthBps} bps)...`,
+  );
+
+  const { request } = await rpcClient.simulateContract({
+    address: oracleContractAddress,
+    abi: SLI_ORACLE_CONTRACT_ABI,
+    functionName,
+    args: [onChainDealId, sectorsHealthBps],
+    account: walletClient.account,
+  });
+
+  const txHash = await walletClient.writeContract(request);
+
+  childLogger.info(
+    `${functionName}: Transaction sent for deal ${onChainDealId}: ${txHash}, waiting for confirmation...`,
+  );
+
+  const receipt = await waitForTransactionReceiptWithRetry(txHash);
+
+  childLogger.info(
+    `${functionName}: Transaction for deal ${onChainDealId} executed in block ${receipt.blockNumber}`,
+  );
+
+  return {
+    success: true,
+    contractName: ContractName.SliOracle,
+    functionName,
+    receipt,
+  };
+}

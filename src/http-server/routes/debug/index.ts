@@ -1,10 +1,12 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import {
   FastifyInstance,
   FastifyPluginOptions,
   FastifyReply,
   FastifyRequest,
 } from "fastify";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { sectorHealthCheckJob } from "../../../jobs/sector/sector-health-check-job";
+import { sectorHealthReportJob } from "../../../jobs/sector/sector-health-report-job";
 import { SERVICE_CONFIG } from "../../../config/env";
 import { trackClaimsTerminatedEarlyJob } from "../../../jobs/datacap/claims-terminated-early-job";
 import { dataCapPostingFinishedJob } from "../../../jobs/datacap/datacap-posting-finished-job";
@@ -30,6 +32,8 @@ const DEBUG_JOBS: Partial<Record<DebugJob, () => Promise<void>>> = {
   "sync-settlement-history": syncSettlementHistoryJob,
   "refresh-datacap-evidence-status": refreshDataCapEvidenceStatusJob,
   "refresh-sector-evidence-status": sectorRefreshEvidenceStatusJob,
+  "check-sector-health": sectorHealthCheckJob,
+  "report-sector-health": sectorHealthReportJob,
   "activate-sector-evidence": sectorActivateEvidenceJob,
   "track-terminated-deals": trackTerminateDealJob,
 };
