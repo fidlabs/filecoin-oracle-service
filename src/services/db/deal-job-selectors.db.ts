@@ -17,24 +17,20 @@ export async function getDealsByWhereFromDb(
   return deals;
 }
 
-export function getDealsThreeDaysBeforeSettlementWhere(
+// Includes overdue deals, so their evidence stays fresh until the settlement succeeds.
+export function getDealsOneDayBeforeSettlementWhere(
   now = Date.now(),
 ): Prisma.porep_market_dealWhereInput {
-  const twentySevenDaysAgo = new Date(now - 27 * 24 * 60 * 60 * 1000);
-  const twentyEightDaysAgo = new Date(now - 28 * 24 * 60 * 60 * 1000);
+  const twentyNineDaysAgo = new Date(now - 29 * 24 * 60 * 60 * 1000);
 
   return {
     OR: [
       {
         settlement_history: {
-          some: {
-            settlementAt: {
-              gt: twentyEightDaysAgo,
-            },
-          },
+          some: {},
           none: {
             settlementAt: {
-              gt: twentySevenDaysAgo,
+              gt: twentyNineDaysAgo,
             },
           },
         },
@@ -45,8 +41,7 @@ export function getDealsThreeDaysBeforeSettlementWhere(
         },
         activatePaymentAt: {
           not: null,
-          gt: twentyEightDaysAgo,
-          lte: twentySevenDaysAgo,
+          lte: twentyNineDaysAgo,
         },
       },
     ],

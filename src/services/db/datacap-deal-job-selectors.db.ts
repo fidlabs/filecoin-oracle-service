@@ -3,7 +3,7 @@ import { DealState } from "../../utils/types";
 import { prismaClient } from "./db-client";
 import {
   getDealsByWhereFromDb,
-  getDealsThreeDaysBeforeSettlementWhere,
+  getDealsOneDayBeforeSettlementWhere,
 } from "./deal-job-selectors.db";
 import { DataCapAllocationStatus } from "./deal-status.db";
 import { PorepMarketDealDto } from "./dto/porep-market-deal.dto";
@@ -39,7 +39,7 @@ export async function getDataCapDealsToRefreshEvidenceStatusFromDb(): Promise<
   PorepMarketDealDto[]
 > {
   return await getDealsByWhereFromDb({
-    AND: [getDealsThreeDaysBeforeSettlementWhere()],
+    AND: [getDealsOneDayBeforeSettlementWhere()],
     evidenceAdapterType: EvidenceAdapterType.DataCap,
     state: DealState.Active,
     dataCapAdapter: {
