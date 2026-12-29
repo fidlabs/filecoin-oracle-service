@@ -1,6 +1,7 @@
 import { Prisma } from "../../../prisma/generated/client";
 import { DealState } from "../../utils/types";
 import { prismaClient } from "./db-client";
+import { EvidenceResult } from "./deal-status.db";
 import {
   porepMarkerDealSelect,
   PorepMarketDealDto,
@@ -46,6 +47,30 @@ export function getDealsOneDayBeforeSettlementWhere(
       },
     ],
   };
+}
+
+// PoRepMarket pays the final settlement only from evidence refreshed at most
+// 8 days before service end, and rejects refreshes once the service has ended.
+const EVIDENCE_REFRESH_GRACE_EPOCHS = 23_040n;
+
+// Skips deals whose evidence is already valid for the final settlement, so each deal is refreshed once.
+export async function getDealsToRefreshBeforeServiceEndWhere(
+  currentEpoch: bigint,
+): Promise<Prisma.porep_market_dealWhereInput> {
+  const rows = await prismaClient.$queryRaw<{ onChainDealId: bigint }[]>`
+    SELECT deal."onChainDealId"
+    FROM "porep_market_deal" deal
+    LEFT JOIN "porep_market_deal_evidence_status" evidence
+      ON evidence."porepMarketDealId" = deal.id
+      AND evidence.result = ${EvidenceResult.Active}::"EvidenceResult"
+      AND evidence."lastEvidenceRefreshEpoch" >= deal."serviceEndEpoch" - ${EVIDENCE_REFRESH_GRACE_EPOCHS}::bigint
+    WHERE deal.state = ${DealState.Active}::"DealState"
+      AND deal."serviceEndEpoch" > ${currentEpoch}::bigint
+      AND deal."serviceEndEpoch" <= ${currentEpoch + EVIDENCE_REFRESH_GRACE_EPOCHS}::bigint
+      AND evidence.id IS NULL
+  `;
+
+  return { onChainDealId: { in: rows.map((row) => row.onChainDealId) } };
 }
 
 export async function getCompletedDealsToSettleFromDb() {

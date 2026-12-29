@@ -4,6 +4,7 @@ import { prismaClient } from "./db-client";
 import {
   getDealsByWhereFromDb,
   getDealsOneDayBeforeSettlementWhere,
+  getDealsToRefreshBeforeServiceEndWhere,
 } from "./deal-job-selectors.db";
 import { DataCapAllocationStatus } from "./deal-status.db";
 import { PorepMarketDealDto } from "./dto/porep-market-deal.dto";
@@ -35,11 +36,14 @@ export async function getDataCapDealsToCheckClaimTerminationFromDb() {
   return deals ? deals : [];
 }
 
-export async function getDataCapDealsToRefreshEvidenceStatusFromDb(): Promise<
-  PorepMarketDealDto[]
-> {
+export async function getDataCapDealsToRefreshEvidenceStatusFromDb(
+  currentEpoch: bigint,
+): Promise<PorepMarketDealDto[]> {
   return await getDealsByWhereFromDb({
-    AND: [getDealsOneDayBeforeSettlementWhere()],
+    OR: [
+      getDealsOneDayBeforeSettlementWhere(),
+      await getDealsToRefreshBeforeServiceEndWhere(currentEpoch),
+    ],
     evidenceAdapterType: EvidenceAdapterType.DataCap,
     state: DealState.Active,
     dataCapAdapter: {

@@ -4,6 +4,7 @@ import { prismaClient } from "./db-client";
 import {
   getDealsByWhereFromDb,
   getDealsOneDayBeforeSettlementWhere,
+  getDealsToRefreshBeforeServiceEndWhere,
 } from "./deal-job-selectors.db";
 import { PorepMarketDealDto } from "./dto/porep-market-deal.dto";
 
@@ -38,11 +39,14 @@ export async function getSectorDealsToActivateEvidenceFromDb(): Promise<
   });
 }
 
-export async function getSectorDealsToRefreshEvidenceStatusFromDb(): Promise<
-  PorepMarketDealDto[]
-> {
+export async function getSectorDealsToRefreshEvidenceStatusFromDb(
+  currentEpoch: bigint,
+): Promise<PorepMarketDealDto[]> {
   return await getDealsByWhereFromDb({
-    AND: [getDealsOneDayBeforeSettlementWhere()],
+    OR: [
+      getDealsOneDayBeforeSettlementWhere(),
+      await getDealsToRefreshBeforeServiceEndWhere(currentEpoch),
+    ],
     evidenceAdapterType: EvidenceAdapterType.Sector,
     state: DealState.Active,
     isEvidenceComplete: true,
