@@ -1,3 +1,4 @@
+import { getRpcClient } from "../../blockchain/blockchain-client";
 import {
   PorepMarketEvidenceStatusTransactionResult,
   refreshEvidenceStatusOnPoRepMarketContract,
@@ -23,7 +24,9 @@ export async function refreshDataCapEvidenceStatusJob() {
   try {
     refreshEvidenceStatusLogger.info("Job started");
 
-    const deals = await getDataCapDealsToRefreshEvidenceStatusFromDb();
+    const currentEpoch = await getRpcClient().getBlockNumber();
+    const deals =
+      await getDataCapDealsToRefreshEvidenceStatusFromDb(currentEpoch);
 
     if (!deals.length) {
       refreshEvidenceStatusLogger.info(

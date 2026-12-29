@@ -1,4 +1,5 @@
 import { Address } from "viem";
+import { getRpcClient } from "../../blockchain/blockchain-client";
 import {
   refreshEvidenceStatusOnPoRepMarketContract,
   simulateRefreshEvidenceStatusOnPoRepMarketContract,
@@ -159,7 +160,9 @@ export async function sectorRefreshEvidenceStatusJob() {
   try {
     sectorRefreshEvidenceStatusLogger.info("Job started");
 
-    const deals = await getSectorDealsToRefreshEvidenceStatusFromDb();
+    const currentEpoch = await getRpcClient().getBlockNumber();
+    const deals =
+      await getSectorDealsToRefreshEvidenceStatusFromDb(currentEpoch);
 
     if (!deals.length) {
       sectorRefreshEvidenceStatusLogger.info(

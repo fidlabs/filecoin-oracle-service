@@ -228,6 +228,13 @@ export async function refreshEvidenceStatusOnPoRepMarketContract(
 
   const receipt = await waitForTransactionReceiptWithRetry(txHash);
 
+  // The status comes from the simulation, so it must not be stored if the transaction reverted.
+  if (receipt.status !== "success") {
+    throw new Error(
+      `${functionName}: Transaction ${txHash} reverted for deal ${onChainDealId}`,
+    );
+  }
+
   childLogger.info(
     `${functionName}: Transaction executed in block ${receipt?.blockNumber}`,
   );
