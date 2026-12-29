@@ -17,7 +17,7 @@
   "dependencies": {
     "@fastify/cors": "^11.3.0",
     "@fastify/swagger": "^9.7.0",
-    "@fastify/swagger-ui": "^5.2.5",
+    "@fastify/swagger-ui": "^6.1.5",
     "@prisma/adapter-pg": "^7.5.0",
     "@prisma/client": "^7.5.0",
     "@types/body-parser": "^1.19.6",
