@@ -26,7 +26,16 @@ export const getChain = (chainId: number) => {
     case 314:
       return filecoin;
     case 314159:
-      return filecoinCalibration;
+      // viem's filecoinCalibration lacks multicall3, though it is deployed at the canonical address
+      return defineChain({
+        ...filecoinCalibration,
+        contracts: {
+          ...filecoinCalibration.contracts,
+          multicall3: {
+            address: "0xcA11bde05977b3631167028862bE2a173976CA11",
+          },
+        },
+      });
     case 31415926:
       return defineChain({
         id: 31415926,
