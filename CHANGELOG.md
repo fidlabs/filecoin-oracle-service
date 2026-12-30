@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.2](https://github.com/fidlabs/filecoin-oracle-service/compare/v3.3.1...v3.3.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* refresh evidence before service end ([#78](https://github.com/fidlabs/filecoin-oracle-service/issues/78)) ([79fa908](https://github.com/fidlabs/filecoin-oracle-service/commit/79fa9086bf3fc1f9896a04313537f631814174d6))
+
 ## [3.3.1](https://github.com/fidlabs/filecoin-oracle-service/compare/v3.3.0...v3.3.1) (2026-12-29)
 
 
