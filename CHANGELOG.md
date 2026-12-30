@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.3](https://github.com/fidlabs/filecoin-oracle-service/compare/v3.3.2...v3.3.3) (2026-12-30)
+
+
+### Maintenance
+
+* bump Node to v26 and upgrade dependencies ([#55](https://github.com/fidlabs/filecoin-oracle-service/issues/55)) ([60c747d](https://github.com/fidlabs/filecoin-oracle-service/commit/60c747dc6457a6c450b6086f3cc762b4c5d45251))
+
 ## [3.3.2](https://github.com/fidlabs/filecoin-oracle-service/compare/v3.3.1...v3.3.2) (2026-12-29)
 
 
